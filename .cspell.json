@@ -37,7 +37,5 @@
     "timebox",
     "tscn"
   ],
-  "ignorePaths": [
-    "**/*.uid"
-  ]
+  "ignorePaths": ["**/*.uid"]
 }
