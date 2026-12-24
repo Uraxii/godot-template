@@ -1,0 +1,13 @@
+class_name __CLASS_NAME__
+extends Component
+
+@export_group(CN_NetSync.MEDIUM)
+@export var value: int = 0:
+	set(new_value):
+		var old_value := value
+		value = new_value
+		property_changed.emit(self, "value", old_value, new_value)
+
+
+func _init(p_value: int = 0) -> void:
+	value = p_value

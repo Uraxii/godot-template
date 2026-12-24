@@ -1,0 +1,10 @@
+class_name __CLASS_NAME__
+extends Observer
+
+
+func query() -> QueryBuilder:
+	return q.with_all([__COMPONENT__]).on_changed()
+
+
+func each(_event: Variant, _entity: Entity, _payload: Variant = null) -> void:
+	pass
