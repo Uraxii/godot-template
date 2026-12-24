@@ -1,9 +1,10 @@
-"""Makes a new file from templates/<kind>.<ext>.tmpl.
+"""Makes new files from templates/<kind>.<ext>.tmpl or templates/<kind>/*.tmpl.
 
 Usage: python3 scripts/new-from-template.py <kind> <destination> [--set KEY=VALUE ...]
 
 The script writes nothing unless every placeholder gets a value, and it never
-replaces a file.
+replaces a file. A folder kind takes a destination folder, and the folder name
+fills __NAME__ and __PASCAL__ in the file names and contents.
 """
 
 import argparse
@@ -29,6 +30,9 @@ RULES = {
     "gameplay_check": CHECK_RULE,
     "lint_check": CHECK_RULE,
     "multiplayer_scenario": ("headless_checks/multiplayer", "", "_scenario.py"),
+    "networked_slice": ("", "", ""),
+    "ability": ("", "", ""),
+    "playtest_station": ("", "", ""),
 }
 
 
@@ -37,7 +41,11 @@ class TemplateError(Exception):
 
 
 def templates() -> dict[str, Path]:
-    return {path.name.split(".")[0]: path for path in TEMPLATES.glob("*.tmpl")}
+    return {
+        path.name.split(".")[0]: path
+        for path in TEMPLATES.iterdir()
+        if path.is_dir() or path.suffix == ".tmpl"
+    }
 
 
 def destination(kind: str, raw: str) -> Path:
@@ -58,6 +66,10 @@ def destination(kind: str, raw: str) -> Path:
     return path
 
 
+def pascal(name: str) -> str:
+    return "".join(word[:1].upper() + word[1:] for word in name.split("_"))
+
+
 def class_name(path: Path) -> str:
     stem = path.stem
     role = ""
@@ -65,7 +77,7 @@ def class_name(path: Path) -> str:
         stem = stem[2:]
     elif len(stem) > 2 and stem[1] == "_":
         role, stem = stem[0].upper() + "_", stem[2:]
-    return role + "".join(word[:1].upper() + word[1:] for word in stem.split("_"))
+    return role + pascal(stem)
 
 
 def declared_classes() -> set[str]:
@@ -84,6 +96,8 @@ def check_value(key: str, value: str) -> str:
         raise TemplateError(f"{key} has a control or invalid character")
     if key == "STATEMENT" and len(value) > 90:
         raise TemplateError("STATEMENT is longer than 90 characters")
+    if key == "ID" and not re.fullmatch(r"[1-9][0-9]{0,3}", value):
+        raise TemplateError("ID is a number from 1 to 9999")
     if key == "COMPONENT" and value not in declared_classes():
         raise TemplateError(f"no script in src/ declares class_name {value}")
     if key in ("DIR", "SCENE"):
@@ -95,13 +109,25 @@ def check_value(key: str, value: str) -> str:
     return value
 
 
-def render(kind: str, path: Path, values: dict[str, str]) -> str:
-    text = templates()[kind].read_text(encoding="utf-8")
-    wanted = set(PLACEHOLDER.findall(text))
-    derived = {
-        "CLASS_NAME": class_name(path),
-        "NAME": path.stem.removeprefix("test_"),
-    }
+def render(kind: str, path: Path, values: dict[str, str]) -> dict[Path, str]:
+    source = templates()[kind]
+    if source.is_dir():
+        derived = {"NAME": path.name, "PASCAL": pascal(path.name)}
+        derived["FOLDER"] = f"res://{path.relative_to(SOURCE).as_posix()}"
+        files = {
+            path
+            / PLACEHOLDER.sub(
+                lambda match: derived[match.group(1)], item.name.removesuffix(".tmpl")
+            ): item.read_text(encoding="utf-8")
+            for item in sorted(source.glob("*.tmpl"))
+        }
+    else:
+        derived = {
+            "CLASS_NAME": class_name(path),
+            "NAME": path.stem.removeprefix("test_"),
+        }
+        files = {path: source.read_text(encoding="utf-8")}
+    wanted = {key for text in files.values() for key in PLACEHOLDER.findall(text)}
     extra = set(values) - (wanted - set(derived))
     if extra:
         raise TemplateError(f"the {kind} template takes no {', '.join(sorted(extra))}")
@@ -109,33 +135,46 @@ def render(kind: str, path: Path, values: dict[str, str]) -> str:
     if missing:
         flags = " ".join(f"--set {key}=..." for key in sorted(missing))
         raise TemplateError(f"the {kind} template also needs {flags}")
-    if "CLASS_NAME" in wanted and derived["CLASS_NAME"] in declared_classes():
-        raise TemplateError(f"class_name {derived['CLASS_NAME']} already exists")
     for key, value in values.items():
-        derived[key] = check_value(key, value)
-        if path.suffix == ".py" and key != "STATEMENT":
-            derived[key] = json.dumps(value, ensure_ascii=False)
-    text = PLACEHOLDER.sub(lambda match: derived[match.group(1)], text)
-    leftover = PLACEHOLDER.search(text)
-    if leftover:
-        raise TemplateError(f"placeholder left in the output: {leftover.group(0)}")
-    return text
+        check_value(key, value)
+
+    taken = declared_classes()
+    for target, text in files.items():
+        filled = derived | values
+        if target.suffix == ".py":
+            filled |= {
+                key: json.dumps(value, ensure_ascii=False)
+                for key, value in values.items()
+                if key != "STATEMENT"
+            }
+        text = PLACEHOLDER.sub(lambda match: filled[match.group(1)], text)
+        leftover = PLACEHOLDER.search(text)
+        if leftover:
+            raise TemplateError(f"placeholder left in the output: {leftover.group(0)}")
+        for name in re.findall(r"^class_name\s+(\w+)", text, re.MULTILINE):
+            if name in taken:
+                raise TemplateError(f"class_name {name} already exists")
+        files[target] = text
+    return files
 
 
-def create(kind: str, raw_destination: str, values: dict[str, str]) -> Path:
+def create(kind: str, raw_destination: str, values: dict[str, str]) -> list[Path]:
     path = destination(kind, raw_destination)
-    text = render(kind, path, values)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    try:
-        with path.open("x", encoding="utf-8", newline="\n") as file:
+    files = render(kind, path, values)
+    for target in files:
+        if target.exists():
+            raise TemplateError(f"{target.relative_to(REPO)} already exists")
+        if target.parent.is_file():
+            raise TemplateError(f"{target.parent.relative_to(REPO)} is a file")
+    for target, text in files.items():
+        target.parent.mkdir(parents=True, exist_ok=True)
+        with target.open("x", encoding="utf-8", newline="\n") as file:
             file.write(text)
-    except FileExistsError as error:
-        raise TemplateError(f"{path.relative_to(REPO)} already exists") from error
-    return path
+    return list(files)
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Make a new file from a template.")
+    parser = argparse.ArgumentParser(description="Make new files from a template.")
     parser.add_argument("kind", choices=sorted(templates()))
     parser.add_argument("destination", help="res:// path, or a path in this repo")
     parser.add_argument("--set", action="append", default=[], metavar="KEY=VALUE")
@@ -145,11 +184,12 @@ def main() -> int:
     except ValueError:
         parser.error("--set takes KEY=VALUE")
     try:
-        path = create(args.kind, args.destination, values)
+        paths = create(args.kind, args.destination, values)
     except TemplateError as error:
         safe_print(f"error: {error}. Wrote nothing.")
         return 1
-    safe_print(f"wrote {path.relative_to(REPO).as_posix()}")
+    for path in paths:
+        safe_print(f"wrote {path.relative_to(REPO).as_posix()}")
     return 0
 
 

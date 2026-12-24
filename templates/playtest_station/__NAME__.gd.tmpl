@@ -1,0 +1,22 @@
+## __STATEMENT__
+extends Node2D
+
+const SPEED := 240.0
+const PRESS_FRAME := 30
+const RELEASE_FRAME := 90
+
+var _frame: int = 0
+
+@onready var _player: CharacterBody2D = $Player
+
+
+func _physics_process(_delta: float) -> void:
+	# The station presses the player's own actions, so a recording needs no hands.
+	_frame += 1
+	if _frame == PRESS_FRAME:
+		Input.action_press(&"ui_right")
+	elif _frame == RELEASE_FRAME:
+		Input.action_release(&"ui_right")
+	var direction := Input.get_vector(&"ui_left", &"ui_right", &"ui_up", &"ui_down")
+	_player.velocity = direction * SPEED
+	_player.move_and_slide()

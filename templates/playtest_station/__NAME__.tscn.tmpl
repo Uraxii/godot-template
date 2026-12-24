@@ -1,0 +1,40 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="Script" path="__FOLDER__/__NAME__.gd" id="1"]
+
+[sub_resource type="CircleShape2D" id="body"]
+radius = 16.0
+
+[sub_resource type="RectangleShape2D" id="wall"]
+size = Vector2(40, 240)
+
+[node name="Station" type="Node2D"]
+script = ExtResource("1")
+
+[node name="Player" type="CharacterBody2D" parent="."]
+position = Vector2(160, 270)
+motion_mode = 1
+
+[node name="Shape" type="CollisionShape2D" parent="Player"]
+shape = SubResource("body")
+
+[node name="Visual" type="Polygon2D" parent="Player"]
+color = Color(0.12, 0.56, 1, 1)
+polygon = PackedVector2Array(-16, -16, 16, -16, 16, 16, -16, 16)
+
+[node name="Wall" type="StaticBody2D" parent="."]
+position = Vector2(480, 270)
+
+[node name="Shape" type="CollisionShape2D" parent="Wall"]
+shape = SubResource("wall")
+
+[node name="Visual" type="Polygon2D" parent="Wall"]
+color = Color(0.45, 0.47, 0.52, 1)
+polygon = PackedVector2Array(-20, -120, 20, -120, 20, 120, -20, 120)
+
+[node name="Story" type="Label" parent="."]
+offset_left = 16.0
+offset_top = 16.0
+offset_right = 944.0
+offset_bottom = 48.0
+text = "__STATEMENT__"

@@ -1,0 +1,43 @@
+## GECS Net wiring for __NAME__. The host and each client register the same IDs.
+class_name __PASCAL__Net
+extends RefCounted
+
+## Unique among the registered components and among the registered intents.
+const ID := __ID__
+const INTENT := &"__NAME__"
+
+
+static func register(registry: GecsNetRegistry) -> bool:
+	var config := GecsNetRegistry.SyncConfig.new()
+	config.priority = GecsNetTypes.Priority.MEDIUM
+	config.audience = GecsNetTypes.Audience.ALL
+	return (
+		registry.register_component(C___PASCAL__, ID, config)
+		and registry.register_property(ID, &"value", 1)
+		and registry.register_intent(INTENT, ID)
+	)
+
+
+## The client that owns the entity asks. It never writes the synced component.
+static func request(
+	client: GecsNetClient, registry: GecsNetRegistry, entity_id: int, seat_id: int, amount: int
+) -> void:
+	client.send_intent(entity_id, seat_id, registry.get_intent_id(INTENT), amount)
+
+
+## GECS Net has already checked that the sender owns the entity.
+static func host(server: GecsNetServer, world: World, registry: GecsNetRegistry) -> void:
+	server.intent_received.connect(
+		func(
+			entity_id: int, _peer_id: int, _seat_id: int, intent_id: int, payload: Variant
+		) -> void:
+			if intent_id != registry.get_intent_id(INTENT) or not payload is int:
+				return
+			var entity := world.get_entity_by_id(entity_id)
+			if not entity:
+				return
+			var intent := entity.get_component(C___PASCAL__Intent) as C___PASCAL__Intent
+			if intent:
+				intent.amount = payload
+				intent.pending = true
+	)
