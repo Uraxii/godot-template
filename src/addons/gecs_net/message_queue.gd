@@ -74,7 +74,7 @@ func drain_inbound() -> Array[Dictionary]:
 
 func discard_peer(peer_id: int) -> void:
 	_outbound.erase(peer_id)
-	_chunks.discard_peer(peer_id)
+	_chunks.clear_peer(peer_id)
 	_inbound = _inbound.filter(
 		func(message: Dictionary) -> bool: return message[&"peer_id"] != peer_id
 	)

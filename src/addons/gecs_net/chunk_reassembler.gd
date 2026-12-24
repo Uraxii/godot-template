@@ -1,13 +1,16 @@
 class_name GecsNetChunkReassembler
 extends RefCounted
 
-const _MAX_TRANSFERS_PER_PEER := 8
+const MAX_PENDING_TRANSFERS_PER_PEER := 16
+const MAX_PENDING_BYTES_PER_PEER := 65536
+const MAX_CHUNKS_PER_TRANSFER := 64
 
 
 class Transfer:
 	var pipe: int
 	var count: int
 	var slices: Dictionary[int, PackedByteArray] = {}
+	var size_bytes: int = 0
 
 	func _init(source_pipe: int, chunk_count: int) -> void:
 		pipe = source_pipe
@@ -22,12 +25,35 @@ class Transfer:
 
 class PeerTransfers:
 	var transfers: Dictionary[int, Transfer] = {}
+	var pending_bytes: int = 0
 
-	func get_or_start(id: int, pipe: int, count: int) -> Transfer:
+	func add_slice(
+		id: int, pipe: int, count: int, index: int, chunk: PackedByteArray
+	) -> PackedByteArray:
+		var header_bytes := GecsNetWireCodec.CHUNK_HEADER_BYTES
+		var slice_bytes := chunk.size() - header_bytes
+		if pending_bytes + slice_bytes > MAX_PENDING_BYTES_PER_PEER:
+			return PackedByteArray()
+		var transfer := _get_or_start(id, pipe, count)
+		if not transfer or transfer.pipe != pipe or transfer.count != count:
+			return PackedByteArray()
+		if transfer.slices.has(index):
+			return PackedByteArray()
+		pending_bytes += slice_bytes
+		transfer.size_bytes += slice_bytes
+		transfer.slices[index] = chunk.slice(header_bytes)
+		if transfer.slices.size() < count:
+			return PackedByteArray()
+		var message := transfer.assemble()
+		pending_bytes -= transfer.size_bytes
+		transfers.erase(id)
+		return message if message[0] != GecsNetTypes.MsgType.CHUNK else PackedByteArray()
+
+	func _get_or_start(id: int, pipe: int, count: int) -> Transfer:
 		if transfers.has(id):
 			return transfers[id]
-		if transfers.size() == _MAX_TRANSFERS_PER_PEER:
-			transfers.erase(transfers.keys()[0])
+		if transfers.size() >= MAX_PENDING_TRANSFERS_PER_PEER:
+			return null
 		var transfer := Transfer.new(pipe, count)
 		transfers[id] = transfer
 		return transfer
@@ -38,7 +64,10 @@ var _by_peer: Dictionary[int, PeerTransfers] = {}
 
 func accept_chunk(peer_id: int, pipe: int, chunk: PackedByteArray) -> PackedByteArray:
 	var header_bytes := GecsNetWireCodec.CHUNK_HEADER_BYTES
-	if chunk.size() <= header_bytes or chunk[0] != GecsNetTypes.MsgType.CHUNK:
+	var slice_bytes := chunk.size() - header_bytes
+	if slice_bytes <= 0 or slice_bytes > MAX_PENDING_BYTES_PER_PEER:
+		return PackedByteArray()
+	if chunk[0] != GecsNetTypes.MsgType.CHUNK:
 		return PackedByteArray()
 	var stream := StreamPeerBuffer.new()
 	stream.big_endian = false
@@ -47,24 +76,17 @@ func accept_chunk(peer_id: int, pipe: int, chunk: PackedByteArray) -> PackedByte
 	var transfer_id := stream.get_u32()
 	var index := stream.get_u16()
 	var count := stream.get_u16()
-	if count < 2 or index >= count:
+	if count < 2 or count > MAX_CHUNKS_PER_TRANSFER or index >= count:
 		return PackedByteArray()
 	var peer: PeerTransfers = _by_peer.get(peer_id)
 	if not peer:
 		peer = PeerTransfers.new()
 		_by_peer[peer_id] = peer
-	var transfer := peer.get_or_start(transfer_id, pipe, count)
-	if transfer.pipe != pipe or transfer.count != count or transfer.slices.has(index):
-		return PackedByteArray()
-	transfer.slices[index] = chunk.slice(header_bytes)
-	if transfer.slices.size() < count:
-		return PackedByteArray()
-	var message := transfer.assemble()
-	peer.transfers.erase(transfer_id)
+	var message := peer.add_slice(transfer_id, pipe, count, index, chunk)
 	if peer.transfers.is_empty():
 		_by_peer.erase(peer_id)
-	return message if message[0] != GecsNetTypes.MsgType.CHUNK else PackedByteArray()
+	return message
 
 
-func discard_peer(peer_id: int) -> void:
+func clear_peer(peer_id: int) -> void:
 	_by_peer.erase(peer_id)
