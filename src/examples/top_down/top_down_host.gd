@@ -58,6 +58,7 @@ func remove_peer(peer_id: int) -> void:
 	if not entity:
 		return
 	_players.erase(peer_id)
+	spells.casts.revoke(entity.id)
 	ports.bodies[entity.id].queue_free()
 	ports.bodies.erase(entity.id)
 	world.remove_entity(entity)

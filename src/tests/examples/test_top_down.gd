@@ -70,6 +70,7 @@ func test_a_leaving_peer_takes_its_player() -> void:
 	_host.remove_peer(7)
 	assert_null(_host.player_of(7))
 	assert_false(_host.ports.live(id))
+	assert_null(_host.spells.casts.readiness(id, TopDownHost.BLINK.id))
 	_host.step(DELTA)
 
 

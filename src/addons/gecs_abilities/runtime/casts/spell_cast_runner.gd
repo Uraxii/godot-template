@@ -67,6 +67,22 @@ func grant(holder_id: int, slot_id: StringName, program: AbilityProgram) -> bool
 	return true
 
 
+## Cancels the holder's casts and drops its slots. Call it between steps.
+func revoke(holder_id: int) -> void:
+	if not _holders.has(holder_id):
+		return
+	for name in _slot_names(holder_id):
+		var slot := _slot(holder_id, name)
+		if slot.phase in [PHASE.WINDUP, PHASE.ACTIVE]:
+			_finish(slot, true)
+	_holders.erase(holder_id)
+	_stops.erase(holder_id)
+	_auras.erase(holder_id)
+	_requests = _requests.filter(
+		func(request: SpellTypes.CastRequest) -> bool: return request.holder_id != holder_id
+	)
+
+
 ## The authority host authenticates and maps intent before it submits a request.
 func submit(request: SpellTypes.CastRequest) -> bool:
 	if request == null or not request.is_valid() or request.tick <= _tick:

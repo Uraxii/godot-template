@@ -179,6 +179,28 @@ func test_cancelled_windup_does_not_release_and_recovery_is_separate() -> void:
 	assert_eq(host.log[-2][0], 6, "the replacement cast runs after its two-tick windup")
 
 
+func test_revoke_cancels_casts_and_drops_the_holder_slots() -> void:
+	var host := Host.new()
+	var binding := _install(host)
+	var spell := _spell(&"windup", SpellActivation.Kind.CAST_TIME)
+	spell.activation.windup_ticks = 3
+	spell.on_cast = _effect(&"cast")
+	spell.on_cancel = _effect(&"cancel")
+	_grant(binding, spell)
+	_submit(binding, &"windup", 1, 1)
+	_tick(binding, host, 1)
+	_submit(binding, &"windup", 2, 2)
+	binding.casts.revoke(1)
+	assert_eq(_keys(host), [&"cancel"])
+	assert_null(binding.casts.readiness(1, &"windup"))
+	for tick in range(2, 6):
+		_tick(binding, host, tick)
+		assert_true(binding.casts.outcomes().is_empty(), "the pending request is dropped")
+	assert_eq(_keys(host), [&"cancel"])
+	_grant(binding, spell)
+	assert_true(binding.casts.readiness(1, &"windup").ready)
+
+
 func test_channel_pays_before_each_pulse_and_stops_on_depletion_or_release() -> void:
 	var host := Host.new()
 	host.pools[&"first"] = 4.0
