@@ -108,7 +108,7 @@ def render(kind: str, path: Path, values: dict[str, str]) -> str:
     for key, value in values.items():
         derived[key] = check_value(key, value)
         if path.suffix == ".py" and key != "STATEMENT":
-            derived[key] = json.dumps(value)
+            derived[key] = json.dumps(value, ensure_ascii=False)
     text = PLACEHOLDER.sub(lambda match: derived[match.group(1)], text)
     leftover = PLACEHOLDER.search(text)
     if leftover:
