@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="SpellDef" load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://addons/gecs_abilities/content/spell_def.gd" id="1"]
+[ext_resource type="Script" path="res://addons/gecs_abilities/content/spell_target_provider.gd" id="2"]
+[ext_resource type="Script" path="__FOLDER__/__NAME___effect.gd" id="3"]
+
+[sub_resource type="Resource" id="target"]
+script = ExtResource("2")
+kind = 1
+
+[sub_resource type="Resource" id="effect"]
+script = ExtResource("3")
+amount = 1.0
+
+[resource]
+script = ExtResource("1")
+id = &"__NAME__"
+target_provider = SubResource("target")
+max_stock = 1
+recharge_ticks = 60
+on_cast = SubResource("effect")

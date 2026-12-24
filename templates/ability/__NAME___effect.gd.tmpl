@@ -1,0 +1,15 @@
+## Asks the host to run the __NAME__ command. SpellPorts.apply_command() carries it out.
+class_name __PASCAL__Effect
+extends SpellNode
+
+const COMMAND := &"__NAME__"
+
+@export var amount: float = 0.0
+
+
+func run(exec: AbilityAuthoring.Exec) -> void:
+	var command := SpellPorts.Command.new()
+	command.key = COMMAND
+	command.target_id = exec.request.actor_id
+	command.amount = amount
+	exec.command(command)

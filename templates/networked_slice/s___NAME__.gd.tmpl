@@ -1,0 +1,23 @@
+## Host only: applies a request after it passes the rules.
+class_name S___PASCAL__
+extends System
+
+@export var max_amount: int = 1
+
+
+func query() -> QueryBuilder:
+	return q.with_all([C___PASCAL__, C___PASCAL__Intent])
+
+
+func process(entities: Array[Entity], _components: Array, _delta: float) -> void:
+	if not multiplayer.is_server():
+		return
+	for entity in entities:
+		var intent := entity.get_component(C___PASCAL__Intent) as C___PASCAL__Intent
+		if not intent.pending:
+			continue
+		intent.pending = false
+		if intent.amount < 1 or intent.amount > max_amount:
+			continue
+		var state := entity.get_component(C___PASCAL__) as C___PASCAL__
+		state.value += intent.amount

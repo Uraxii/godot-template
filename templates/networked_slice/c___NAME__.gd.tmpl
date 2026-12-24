@@ -1,0 +1,9 @@
+class_name C___PASCAL__
+extends Component
+
+## Only the host writes this. GECS Net copies it to the clients.
+@export var value: int = 0:
+	set(new_value):
+		var old_value := value
+		value = new_value
+		property_changed.emit(self, "value", old_value, new_value)

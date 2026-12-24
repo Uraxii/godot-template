@@ -24,7 +24,9 @@ stock are not refunded.
    `binding.register_cast_group()` after it is ready.
 2. Compile your definitions with `AbilityCatalog`. Grant a compiled program
    with `binding.casts.grant(holder_id, slot_id, program)`. Use stable positive
-   holder and actor IDs, and do not edit a program after granting it.
+   holder and actor IDs, and do not edit a program after granting it. When a
+   holder leaves the game, call `binding.casts.revoke(holder_id)` between ticks.
+   It cancels the holder's casts and drops its slots.
 3. On the authority, validate ownership before calling `binding.casts.submit(request)`.
    Use strictly increasing request IDs per slot and set each request's dispatch
    tick. The runner drops an ID that is not above the last one from the same
