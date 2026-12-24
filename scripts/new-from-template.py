@@ -11,6 +11,8 @@ import json
 import re
 from pathlib import Path
 
+from text_sanitizer import safe_print, sanitize
+
 REPO = Path(__file__).resolve().parent.parent
 TEMPLATES = REPO / "templates"
 SOURCE = REPO / "src"
@@ -78,6 +80,8 @@ def declared_classes() -> set[str]:
 def check_value(key: str, value: str) -> str:
     if not value or any(char in value for char in '"\\\r\n'):
         raise TemplateError(f"{key} needs one line with no quotes or backslashes")
+    if sanitize(value) != value:
+        raise TemplateError(f"{key} has a control or invalid character")
     if key == "STATEMENT" and len(value) > 90:
         raise TemplateError("STATEMENT is longer than 90 characters")
     if key == "COMPONENT" and value not in declared_classes():
@@ -143,9 +147,9 @@ def main() -> int:
     try:
         path = create(args.kind, args.destination, values)
     except TemplateError as error:
-        print(f"error: {error}. Wrote nothing.")
+        safe_print(f"error: {error}. Wrote nothing.")
         return 1
-    print(f"wrote {path.relative_to(REPO).as_posix()}")
+    safe_print(f"wrote {path.relative_to(REPO).as_posix()}")
     return 0
 
 

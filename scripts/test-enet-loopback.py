@@ -11,6 +11,8 @@ import tempfile
 import time
 from pathlib import Path
 
+from text_sanitizer import read_log, safe_print, sanitize
+
 REPO = Path(__file__).resolve().parent.parent
 SCENARIOS = REPO / "src" / "headless_checks" / "multiplayer"
 TIMEOUT_SECONDS = 15
@@ -28,8 +30,9 @@ def command(scene: str, role: str, port: int) -> list[str]:
 
 def wait_for_host(host: subprocess.Popen, log: Path, ready: str) -> None:
     deadline = time.monotonic() + TIMEOUT_SECONDS
+    ready = sanitize(ready)
     while host.poll() is None and time.monotonic() < deadline:
-        if ready in log.read_text():
+        if ready in read_log(log):
             return
         time.sleep(0.05)
     raise RuntimeError("Host did not become ready")
@@ -60,8 +63,9 @@ def run_loopback(scenario: dict, host_log: Path, client_log: Path) -> None:
                 host.kill()
             host.wait()
 
-    output = host_log.read_text() + client_log.read_text()
-    if scenario["CLIENT_PASSED"] not in client_log.read_text() or any(
+    client_text = read_log(client_log)
+    output = read_log(host_log) + client_text
+    if sanitize(scenario["CLIENT_PASSED"]) not in client_text or any(
         line.startswith(("ERROR:", "SCRIPT ERROR:")) for line in output.splitlines()
     ):
         raise RuntimeError("The client did not pass cleanly")
@@ -74,13 +78,13 @@ def run_scenario(path: Path) -> bool:
         try:
             run_loopback(runpy.run_path(str(path)), host_log, client_log)
         except (OSError, RuntimeError, subprocess.SubprocessError) as error:
-            print(f"FAIL: {path.name}: {error}")
+            safe_print(f"FAIL: {path.name}: {error}")
             for log in (host_log, client_log):
                 if log.exists():
-                    tail = log.read_text().splitlines()[-30:]
-                    print(f"{log.name}:\n" + "\n".join(tail))
+                    tail = read_log(log).splitlines()[-30:]
+                    safe_print(f"{log.name}:\n" + "\n".join(tail))
             return False
-    print(f"PASS: {path.name}")
+    safe_print(f"PASS: {path.name}")
     return True
 
 

@@ -4,6 +4,7 @@
     "amannn",
     "authorable",
     "autofree",
+    "backslashreplace",
     "behaviour",
     "cksum",
     "cmdline",
@@ -37,6 +38,9 @@
     "subdirs",
     "timebox",
     "tmpl",
-    "tscn"
+    "tscn",
+    "udcffb",
+    "udfff",
+    "ufffd"
   ]
 }
