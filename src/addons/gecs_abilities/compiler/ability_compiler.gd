@@ -3,6 +3,7 @@ extends RefCounted
 
 const MAX_INT := 9223372036854775807
 const GRAPH_EXPANSION_ERROR := "graph expansion exceeds the host flight cap (%d)"
+const GRAPH_SITE_ERROR := "graph expansion exceeds the host site cap (%d)"
 const FLIGHT_NODES := [
 	AbilityGraphNode.Kind.SPAWN_PROJECTILE,
 	AbilityGraphNode.Kind.SPAWN_EMITTER,
@@ -39,11 +40,15 @@ class Site:
 class FlightExpansion:
 	var remaining: int
 	var limit: int
+	var sites_remaining: int
+	var site_limit: int
 	var exceeded := false
 
-	func _init(cap: int) -> void:
+	func _init(cap: int, site_cap: int) -> void:
 		limit = cap
 		remaining = cap
+		site_limit = site_cap
+		sites_remaining = site_cap
 
 
 static func compile(
@@ -74,7 +79,8 @@ static func compile(
 		mini(
 			settings.max_live_bullets,
 			mini(settings.max_births_per_tick, settings.max_segments_per_tick)
-		)
+		),
+		settings.max_graph_sites
 	)
 	var roots: Dictionary[StringName, SpellNode] = {
 		&"cast": definition.on_cast,
@@ -178,6 +184,11 @@ static func _collect(
 			result.errors.append(GRAPH_EXPANSION_ERROR % expansion.limit)
 			return -1
 		expansion.remaining -= 1
+	if expansion.sites_remaining == 0:
+		expansion.exceeded = true
+		result.errors.append(GRAPH_SITE_ERROR % expansion.site_limit)
+		return -1
+	expansion.sites_remaining -= 1
 	var site := Site.new()
 	site.node = node
 	var index := sites.size()

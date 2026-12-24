@@ -5,6 +5,8 @@ extends Resource
 @export var trigger_depth := 4
 @export var children_per_event := 8
 @export var children_per_root := 32
+## Most nodes one spell graph can expand to. A shared node counts once for each use.
+@export var max_graph_sites := 1024
 @export var min_proxy_ticks: int
 @export var optional_cue_slots := 32
 @export var required_outcome_slots: int
@@ -23,6 +25,7 @@ func is_valid() -> bool:
 		and trigger_depth >= 0
 		and children_per_event >= 0
 		and children_per_root >= 0
+		and max_graph_sites > 0
 		and min_proxy_ticks >= 0
 		and optional_cue_slots >= 0
 		and required_outcome_slots >= 0

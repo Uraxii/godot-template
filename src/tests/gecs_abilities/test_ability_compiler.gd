@@ -244,6 +244,34 @@ func test_shared_hooks_stop_expanding_at_the_host_flight_limit() -> void:
 	assert_null(result.program)
 
 
+func test_shared_sequences_stop_expanding_at_the_host_site_limit() -> void:
+	var root := AbilityGraphNode.new()
+	for _depth in 8:
+		var parent := AbilityGraphNode.new()
+		for _branch in 8:
+			parent.children.append(root)
+		root = parent
+	var result := AbilityCompiler.compile(_spell(&"fan", root), _settings(), {})
+	assert_eq(
+		result.errors, PackedStringArray(["graph expansion exceeds the host site cap (1024)"])
+	)
+	assert_null(result.program)
+
+
+func test_site_limit_admits_a_graph_of_exactly_that_size() -> void:
+	var sequence := AbilityGraphNode.new()
+	var effect := SpellNode.new()
+	sequence.children = [effect, effect]
+	var spell := _spell(&"pair", sequence)
+	var settings := _settings(0)
+	settings.max_graph_sites = 3
+	assert_not_null(AbilityCompiler.compile(spell, settings, {}).program)
+	settings.max_graph_sites = 2
+	assert_null(AbilityCompiler.compile(spell, settings, {}).program)
+	settings.max_graph_sites = 0
+	assert_false(settings.is_valid())
+
+
 func test_overflow_in_worst_case_work_is_rejected() -> void:
 	var flight := _projectile()
 	flight.flight.fork_children = 2

@@ -16,6 +16,9 @@ physics port for the host profile and any supports equipped for each spell.
   and optional tag. `SET_COUNT` sets launch count, and `ADD_FORK` adds
   declared fork children and increases the generation bound when needed.
   A required support with zero matches fails compilation.
+- Every expanded node counts against `AbilitySettings.max_graph_sites`, so a
+  node shared by several branches counts once for each use. Expansion stops with
+  an error at the limit.
 - Inline graph cycles are invalid. A `CAST_SPELL` edge can point back to an
   existing spell when all trigger caps are positive. Those edges are marked for
   next-tick dispatch. The compiled program exposes the host's depth, per-event
