@@ -32,6 +32,7 @@
     "playtesters",
     "pycache",
     "pypi",
+    "pyrightconfig",
     "regen",
     "removesuffix",
     "splitlines",
