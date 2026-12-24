@@ -6,7 +6,8 @@ A GitHub template for Godot 4 games written in GDScript. It gives a new repo:
 - Issue forms for epics, prototypes, mechanics, UI, art, audio, QA, and bugs.
 - A pull request template.
 - CI on every PR and on pushes to `main` and `develop`: MegaLinter, gdlint and gdformat, GUT tests, and a conventional-commit PR title check.
-- A `CLAUDE.md` that describes the planning and shipping workflow the forms serve.
+- An `AGENTS.md` that describes the planning and shipping workflow the forms serve, with `CLAUDE.md` pointing to it.
+- Agent skills in `.claude/skills/`, and file templates in `templates/` with a generator.
 
 ## Use it
 
@@ -40,10 +41,12 @@ A GitHub template for Godot 4 games written in GDScript. It gives a new repo:
    gh repo edit --default-branch develop
    ```
 
+5. Set `owner` and `repo` in `.github/ship-task.toml`, and `project_number` if you use a GitHub project board.
+
 ## Checks
 
 ```sh
 mise run check
 ```
 
-This runs gdformat and gdlint on first-party GDScript, imports the project, runs GUT tests, and checks GECS replication across two local ENet processes. Run `mise run lint` or `mise run test` for a smaller check. GUT discovers `test_*.gd` under `src/tests/`; use `src/tests/test_gecs_smoke.gd` as an example.
+This runs gdformat and gdlint on first-party GDScript, imports the project, runs GUT tests, runs each multiplayer scenario across two local ENet processes, and tests the file templates. Run `mise run lint` or `mise run test` for a smaller check. GUT discovers `test_*.gd` under `src/tests/`; use `src/tests/test_gecs_smoke.gd` as an example.

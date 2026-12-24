@@ -53,7 +53,7 @@ if [[ -n "$name" && "$current" != "$requested" ]]; then
 	contents="$(<"$project")"
 	printf '%s\n' "${contents/"$current"/"$requested"}" >"$project"
 	if [[ "$current" == "$sentinel" ]]; then
-		for path in README.md CLAUDE.md; do
+		for path in README.md AGENTS.md; do
 			contents="$(<"$path")"
 			printf '%s\n' "${contents//<repo>/"$name"}" >"$path"
 		done

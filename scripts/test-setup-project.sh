@@ -36,22 +36,22 @@ project_name='Test & "Game" \ Name'
 bash scripts/setup-project.sh "$project_name"
 grep -Fxq 'config/name="Test & \"Game\" \\ Name"' src/project.godot || fail "project name escaping"
 grep -Fxq "# \`${project_name}\`" README.md || fail "README name"
-grep -Fq "$project_name" CLAUDE.md || fail "CLAUDE name"
+grep -Fq "$project_name" AGENTS.md || fail "AGENTS name"
 [[ "$(cksum INDEX.md)" == "$index" ]] || fail "setup rewrote INDEX.md"
 pass "first run names the starter project without rewriting INDEX.md"
 
-original="$(cksum src/project.godot README.md CLAUDE.md INDEX.md)"
+original="$(cksum src/project.godot README.md AGENTS.md CLAUDE.md INDEX.md)"
 bash scripts/setup-project.sh
 bash scripts/setup-project.sh "$project_name"
 expect_error "use --rename" bash scripts/setup-project.sh "Other Name"
-[[ "$(cksum src/project.godot README.md CLAUDE.md INDEX.md)" == "$original" ]] ||
+[[ "$(cksum src/project.godot README.md AGENTS.md CLAUDE.md INDEX.md)" == "$original" ]] ||
 	fail "repeat run changed the project"
 pass "repeat setup preserves all files and requires --rename for a different name"
 
-docs="$(cksum README.md CLAUDE.md INDEX.md)"
+docs="$(cksum README.md AGENTS.md CLAUDE.md INDEX.md)"
 bash scripts/setup-project.sh --rename "Other Name"
 grep -Fxq 'config/name="Other Name"' src/project.godot || fail "rename did not set game name"
-[[ "$(cksum README.md CLAUDE.md INDEX.md)" == "$docs" ]] || fail "rename rewrote documentation"
+[[ "$(cksum README.md AGENTS.md CLAUDE.md INDEX.md)" == "$docs" ]] || fail "rename rewrote documentation"
 pass "explicit rename changes only the project name"
 
 mv src/project.godot "$tmp/project.godot"

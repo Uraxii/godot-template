@@ -1,0 +1,7 @@
+# Where the ship-task skill files issues and opens PRs. Fill in owner and repo.
+owner = ""
+repo = ""
+
+# Optional GitHub project board: the number N in github.com/users/<owner>/projects/N.
+# Leave empty to use no board.
+project_number = ""
