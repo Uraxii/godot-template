@@ -6,9 +6,15 @@
     "autofree",
     "autoloads",
     "behaviour",
+    "ceili",
     "cksum",
+    "cmdline",
     "cmdln",
+    "despawn",
+    "despawns",
+    "dgram",
     "elif",
+    "enet",
     "findall",
     "gconfig",
     "gdformat",
@@ -30,12 +36,16 @@
     "playtester",
     "playtesters",
     "randf",
+    "reassembler",
     "removesuffix",
     "splitlines",
     "subdirs",
     "targetless",
     "timebox",
-    "tscn"
+    "tscn",
+    "uraxii"
   ],
-  "ignorePaths": ["**/*.uid"]
+  "ignorePaths": [
+    "**/*.uid"
+  ]
 }
