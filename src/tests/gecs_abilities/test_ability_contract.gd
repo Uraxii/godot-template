@@ -117,6 +117,7 @@ func test_refusal_round_trips_and_old_or_unknown_results_are_not_replayed() -> v
 	snapshot.recharge_tick = 29
 	assert_false(snapshot.ready, "no cooldown does not imply that an empty slot is ready")
 	var outcome := SpellOutcome.new()
+	outcome.actor_id = 7
 	outcome.holder_id = 9
 	outcome.slot_id = &"primary"
 	outcome.request_id = 123
@@ -128,6 +129,7 @@ func test_refusal_round_trips_and_old_or_unknown_results_are_not_replayed() -> v
 	var payload := outcome.to_payload()
 	var copy := SpellOutcome.from_payload(payload)
 	assert_not_null(copy)
+	assert_eq(copy.actor_id, 7)
 	assert_eq(copy.to_payload(), payload)
 	assert_true(copy.is_fresh_after(3, 24, 6))
 	assert_false(copy.is_fresh_after(4, 24, 6), "attach seeds cursor at current serial")
@@ -136,6 +138,26 @@ func test_refusal_round_trips_and_old_or_unknown_results_are_not_replayed() -> v
 	payload["refusal"] = 999
 	assert_null(SpellOutcome.from_payload(payload))
 	assert_null(SpellOutcome.from_payload({}))
+
+
+func test_outcome_payload_requires_a_positive_integer_actor_id() -> void:
+	var payload := {
+		"holder_id": 9,
+		"slot_id": "primary",
+		"request_id": 123,
+		"verdict": SpellTypes.Verdict.ACCEPTED,
+		"refusal": SpellTypes.Refusal.NONE,
+		"pool_key": "",
+		"audience": SpellTypes.Audience.OWNER_VIEW,
+		"tick": 23,
+		"serial": 4,
+	}
+	assert_null(SpellOutcome.from_payload(payload))
+	for actor in [0, -1, "7"]:
+		payload["actor_id"] = actor
+		assert_null(SpellOutcome.from_payload(payload))
+	payload["actor_id"] = 7
+	assert_not_null(SpellOutcome.from_payload(payload))
 
 
 func test_physics_distinguishes_misses_unsupported_queries_and_invalid_arguments() -> void:

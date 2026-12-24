@@ -1,6 +1,7 @@
 class_name SpellOutcome
 extends RefCounted
 
+var actor_id: int
 var holder_id: int
 var slot_id: StringName
 var request_id: int
@@ -14,7 +15,8 @@ var serial: int
 
 func is_valid() -> bool:
 	if (
-		holder_id <= 0
+		actor_id <= 0
+		or holder_id <= 0
 		or slot_id.is_empty()
 		or request_id <= 0
 		or authority_tick < 0
@@ -48,6 +50,7 @@ func is_fresh_after(cursor: int, observed_tick: int, retention_ticks: int) -> bo
 
 func to_payload() -> Dictionary:
 	return {
+		"actor_id": actor_id,
 		"holder_id": holder_id,
 		"slot_id": String(slot_id),
 		"request_id": request_id,
@@ -61,13 +64,16 @@ func to_payload() -> Dictionary:
 
 
 static func from_payload(payload: Dictionary) -> SpellOutcome:
-	for key in ["holder_id", "request_id", "verdict", "refusal", "audience", "tick", "serial"]:
+	for key in [
+		"actor_id", "holder_id", "request_id", "verdict", "refusal", "audience", "tick", "serial"
+	]:
 		if typeof(payload.get(key)) != TYPE_INT:
 			return null
 	for key in ["slot_id", "pool_key"]:
 		if typeof(payload.get(key)) != TYPE_STRING:
 			return null
 	var outcome := SpellOutcome.new()
+	outcome.actor_id = payload["actor_id"]
 	outcome.holder_id = payload["holder_id"]
 	outcome.slot_id = StringName(payload["slot_id"])
 	outcome.request_id = payload["request_id"]

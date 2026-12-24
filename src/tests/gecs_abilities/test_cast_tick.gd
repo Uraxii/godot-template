@@ -411,6 +411,23 @@ func test_actors_sharing_a_slot_do_not_drop_each_others_casts() -> void:
 		assert_eq(host.log.size(), 2, "a replay from the same actor is still dropped")
 
 
+func test_outcomes_distinguish_actors_reusing_a_request_id_on_a_shared_slot() -> void:
+	var host := Host.new()
+	var binding := _install(host)
+	var spell := _spell(&"shared")
+	spell.target_provider = SpellTargetProvider.new()
+	spell.target_provider.kind = SpellTypes.TargetKind.ENTITY
+	_grant(binding, spell)
+	_submit(binding, &"shared", 1, 1, SpellTypes.TargetKind.NONE, 2)
+	_submit(binding, &"shared", 1, 1, SpellTypes.TargetKind.ENTITY, 1)
+	_tick(binding, host, 1)
+	var results := {}
+	for outcome in binding.casts.outcomes():
+		var payload := outcome.to_payload()
+		results[[payload.get("actor_id"), payload["request_id"]]] = outcome.verdict
+	assert_eq(results, {[1, 1]: SpellTypes.Verdict.ACCEPTED, [2, 1]: SpellTypes.Verdict.REFUSED})
+
+
 func test_empty_tick_and_unsupported_program_do_not_execute() -> void:
 	var host := Host.new()
 	var binding := _install(host)

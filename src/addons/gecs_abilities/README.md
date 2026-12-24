@@ -76,8 +76,9 @@ and host pool leases are not part of this slice.
   cannot stand in for a typed authority result.
 - **Required outcomes.** Retain required per-holder request outcomes in a
   bounded reliable path with declared capacity and retention. Keep live phase
-  state independent of optional one-shots. Use request IDs and serials to
-  correlate and deduplicate. Observe authority ticks for expiry. On first attach
+  state independent of optional one-shots. Within a holder and slot, correlate
+  each outcome by its actor ID and request ID. Use per-holder serials to
+  deduplicate. Observe authority ticks for expiry. On first attach
   seed the cursor without replaying history; if required delivery exceeds the
   bound, resync explicitly, not by silently overwriting pending outcomes.
   `SpellOutcome` encodes plain values; the optional cue ring is not its transport.

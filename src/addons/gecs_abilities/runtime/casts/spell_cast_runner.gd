@@ -434,6 +434,7 @@ func _outcome(
 	request: SpellTypes.CastRequest, reason := REFUSAL.NONE, key: StringName = &""
 ) -> void:
 	var outcome := SpellOutcome.new()
+	outcome.actor_id = request.actor_id
 	outcome.holder_id = request.holder_id
 	outcome.slot_id = request.slot_id
 	outcome.request_id = request.request_id
