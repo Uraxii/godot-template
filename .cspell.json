@@ -1,16 +1,26 @@
 {
   "version": "0.2",
+  "ignorePaths": ["**/*.gd.uid"],
   "words": [
     "amannn",
     "authorable",
+    "autofree",
     "behaviour",
+    "ceili",
     "cksum",
     "cmdln",
+    "cmdline",
+    "despawn",
+    "despawns",
+    "dgram",
+    "elif",
+    "enet",
     "findall",
     "gconfig",
     "gdformat",
     "gdlint",
     "gdtoolkit",
+    "gecs",
     "gexit",
     "godotengine",
     "greybox",
@@ -22,10 +32,12 @@
     "playtest",
     "playtester",
     "playtesters",
+    "reassembler",
     "removesuffix",
     "splitlines",
     "subdirs",
     "timebox",
-    "tscn"
+    "tscn",
+    "uraxii"
   ]
 }
