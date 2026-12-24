@@ -57,9 +57,11 @@ def destination(kind: str, raw: str) -> Path:
 
 
 def class_name(path: Path) -> str:
-    stem = path.stem.removeprefix("e_")
+    stem = path.stem
     role = ""
-    if len(stem) > 2 and stem[1] == "_":
+    if stem.startswith("e_"):
+        stem = stem[2:]
+    elif len(stem) > 2 and stem[1] == "_":
         role, stem = stem[0].upper() + "_", stem[2:]
     return role + "".join(word[:1].upper() + word[1:] for word in stem.split("_"))
 
