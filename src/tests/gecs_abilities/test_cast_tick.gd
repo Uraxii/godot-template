@@ -394,6 +394,23 @@ func test_replays_match_and_unrelated_draws_do_not_shift_the_trace() -> void:
 	assert_eq(first[0], [&"a", &"z"], "cast requests sort by slot text, not submission order")
 
 
+func test_actors_sharing_a_slot_do_not_drop_each_others_casts() -> void:
+	for ids in [[1, 2], [2, 1], [1, 1]]:
+		var host := Host.new()
+		var binding := _install(host)
+		var spell := _spell(&"shared")
+		spell.on_cast = _effect(&"hit")
+		_grant(binding, spell)
+		_submit(binding, &"shared", ids[0], 1, SpellTypes.TargetKind.NONE, 2)
+		_submit(binding, &"shared", ids[1], 1, SpellTypes.TargetKind.NONE, 1)
+		_tick(binding, host, 1)
+		assert_eq(host.log.size(), 2, str(ids))
+		assert_eq(binding.casts.outcomes().size(), 2, str(ids))
+		_submit(binding, &"shared", ids[0], 2, SpellTypes.TargetKind.NONE, 2)
+		_tick(binding, host, 2)
+		assert_eq(host.log.size(), 2, "a replay from the same actor is still dropped")
+
+
 func test_empty_tick_and_unsupported_program_do_not_execute() -> void:
 	var host := Host.new()
 	var binding := _install(host)

@@ -10,7 +10,7 @@ class Slot:
 	var program: AbilityProgram
 	var stock: int
 	var recharge := SpellTypes.NO_TICK
-	var last_request: int
+	var last_requests: Dictionary[int, int]
 	var phase := PHASE.IDLE
 	var since := SpellTypes.NO_TICK
 	var due := SpellTypes.NO_TICK
@@ -209,9 +209,9 @@ func _gate(request: SpellTypes.CastRequest) -> void:
 	if slot == null:
 		_outcome(request, REFUSAL.UNSUPPORTED)
 		return
-	if request.request_id <= slot.last_request:
+	if request.request_id <= slot.last_requests.get(request.actor_id, 0):
 		return
-	slot.last_request = request.request_id
+	slot.last_requests[request.actor_id] = request.request_id
 	if (
 		slot.phase == PHASE.ACTIVE
 		and _kind(slot) == KIND.TOGGLE

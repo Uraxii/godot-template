@@ -27,7 +27,9 @@ stock are not refunded.
    holder and actor IDs, and do not edit a program after granting it.
 3. On the authority, validate ownership before calling `binding.casts.submit(request)`.
    Use strictly increasing request IDs per slot and set each request's dispatch
-   tick. Update the clock returned by `SpellPorts.tick()` and run
+   tick. The runner drops an ID that is not above the last one from the same
+   actor on that slot, so actors that share a slot do not hide each other's
+   requests. Update the clock returned by `SpellPorts.tick()` and run
    `world.process(1.0 / settings.tick_rate, "spells_pre_motion")` once per fixed
    tick before movement. Do not skip authority ticks.
 4. Read `outcomes()` after the group for that tick's results. Read `phase()` and
