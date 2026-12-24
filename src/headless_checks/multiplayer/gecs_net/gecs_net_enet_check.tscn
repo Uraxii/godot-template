@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://headless_checks/multiplayer/gecs_net/gecs_net_enet_check.gd" id="1"]
+
+[node name="GecsNetEnetCheck" type="Node"]
+script = ExtResource("1")
