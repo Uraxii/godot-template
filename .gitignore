@@ -5,3 +5,7 @@
 # Build output and local tools
 /build/
 .tools/
+
+# Screenshots and video from the verify skill
+.godot-evidence/
+__pycache__/

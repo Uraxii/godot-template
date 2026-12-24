@@ -1,14 +1,19 @@
+"""Runs each multiplayer scenario as a host and a client process over ENet loopback.
+
+Usage: python3 scripts/test-enet-loopback.py [scenario.py ...]
+"""
+
+import runpy
 import socket
-import subprocess
+import subprocess  # nosec B404
+import sys
 import tempfile
 import time
 from pathlib import Path
 
-
-SCENE = "res://headless_checks/multiplayer/enet_smoke.tscn"
+REPO = Path(__file__).resolve().parent.parent
+SCENARIOS = REPO / "src" / "headless_checks" / "multiplayer"
 TIMEOUT_SECONDS = 15
-HOST_READY = "ENet host ready"
-CLIENT_RECEIVED = "ENet client received the GECS entity"
 
 
 def reserve_port() -> int:
@@ -17,29 +22,34 @@ def reserve_port() -> int:
         return sock.getsockname()[1]
 
 
-def command(role: str, port: int) -> list[str]:
-    return ["godot", "--headless", "--path", "src", SCENE, "--", role, str(port)]
+def command(scene: str, role: str, port: int) -> list[str]:
+    return ["godot", "--headless", "--path", "src", scene, "--", role, str(port)]
 
 
-def wait_for_host(host: subprocess.Popen, log: Path) -> None:
+def wait_for_host(host: subprocess.Popen, log: Path, ready: str) -> None:
     deadline = time.monotonic() + TIMEOUT_SECONDS
     while host.poll() is None and time.monotonic() < deadline:
-        if HOST_READY in log.read_text():
+        if ready in log.read_text():
             return
         time.sleep(0.05)
     raise RuntimeError("Host did not become ready")
 
 
-def run_loopback(host_log: Path, client_log: Path) -> None:
+def run_loopback(scenario: dict, host_log: Path, client_log: Path) -> None:
+    scene = scenario["SCENE"]
     port = reserve_port()
     with host_log.open("w") as host_output, client_log.open("w") as client_output:
-        host = subprocess.Popen(
-            command("host", port), stdout=host_output, stderr=subprocess.STDOUT
+        host = subprocess.Popen(  # nosec B603
+            command(scene, "host", port),
+            cwd=REPO,
+            stdout=host_output,
+            stderr=subprocess.STDOUT,
         )
         try:
-            wait_for_host(host, host_log)
-            subprocess.run(
-                command("client", port),
+            wait_for_host(host, host_log, scenario["HOST_READY"])
+            subprocess.run(  # nosec B603
+                command(scene, "client", port),
+                cwd=REPO,
                 stdout=client_output,
                 stderr=subprocess.STDOUT,
                 timeout=TIMEOUT_SECONDS,
@@ -51,26 +61,37 @@ def run_loopback(host_log: Path, client_log: Path) -> None:
             host.wait()
 
     output = host_log.read_text() + client_log.read_text()
-    if CLIENT_RECEIVED not in output or any(
+    if scenario["CLIENT_PASSED"] not in client_log.read_text() or any(
         line.startswith(("ERROR:", "SCRIPT ERROR:")) for line in output.splitlines()
     ):
-        raise RuntimeError("GECS entity did not replicate cleanly")
+        raise RuntimeError("The client did not pass cleanly")
 
 
-def main() -> int:
+def run_scenario(path: Path) -> bool:
     with tempfile.TemporaryDirectory(prefix="godot-enet-") as directory:
         host_log = Path(directory) / "host.log"
         client_log = Path(directory) / "client.log"
         try:
-            run_loopback(host_log, client_log)
+            run_loopback(runpy.run_path(str(path)), host_log, client_log)
         except (OSError, RuntimeError, subprocess.SubprocessError) as error:
-            print(f"FAIL: {error}")
+            print(f"FAIL: {path.name}: {error}")
             for log in (host_log, client_log):
                 if log.exists():
-                    print(f"{log.name}:\n" + "\n".join(log.read_text().splitlines()[-30:]))
-            return 1
-    print("PASS: ENet client received the GECS entity")
-    return 0
+                    tail = log.read_text().splitlines()[-30:]
+                    print(f"{log.name}:\n" + "\n".join(tail))
+            return False
+    print(f"PASS: {path.name}")
+    return True
+
+
+def main() -> int:
+    paths = [Path(arg).resolve() for arg in sys.argv[1:]]
+    paths = paths or sorted(SCENARIOS.glob("*_scenario.py"))
+    if not paths:
+        print("FAIL: no multiplayer scenarios found")
+        return 1
+    results = [run_scenario(path) for path in paths]
+    return 0 if all(results) else 1
 
 
 if __name__ == "__main__":

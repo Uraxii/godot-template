@@ -1,0 +1,24 @@
+## __STATEMENT__
+extends GutTest
+
+const ROOT := "__DIR__"
+const FORBIDDEN := "__FORBIDDEN__"
+
+
+func test___NAME__() -> void:
+	var scripts := _scripts(ROOT)
+	scripts.erase(get_script().resource_path)
+	assert_gt(scripts.size(), 0, "there are scripts to check")
+	for path in scripts:
+		var found := FileAccess.get_file_as_string(path).contains(FORBIDDEN)
+		assert_false(found, "%s must not contain %s" % [path, FORBIDDEN])
+
+
+func _scripts(dir: String) -> Array[String]:
+	var paths: Array[String] = []
+	for file in DirAccess.get_files_at(dir):
+		if file.get_extension() == "gd":
+			paths.append(dir.path_join(file))
+	for sub in DirAccess.get_directories_at(dir):
+		paths.append_array(_scripts(dir.path_join(sub)))
+	return paths

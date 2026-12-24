@@ -1,0 +1,22 @@
+## __STATEMENT__
+extends GutTest
+
+var _world: World
+
+
+func before_each() -> void:
+	_world = World.new()
+	add_child_autofree(_world)
+	ECS.world = _world
+
+
+func after_each() -> void:
+	ECS.world = null
+
+
+func test___NAME__() -> void:
+	var entity := Entity.new()
+	_world.add_entity(entity, [__COMPONENT__.new()])
+	_world.process(1.0 / 60.0)
+	var kept := entity.has_component(__COMPONENT__)
+	assert_true(kept, "the entity keeps its component after one frame")
