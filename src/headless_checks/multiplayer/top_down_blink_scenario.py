@@ -3,7 +3,7 @@
 SCENE = "res://headless_checks/multiplayer/top_down/top_down_blink_check.tscn"
 ROLES = ("host", "client", "late_client")
 START_MARKERS = ("Top Down host ready", "Top Down ready for late_client")
-PASS_PREFIX = "Top Down PASS: "
+REPORT_PREFIX = "Top Down PASS: "
 RESULTS = {
     "host": (
         "valid Blink accepted",

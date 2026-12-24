@@ -32,7 +32,7 @@ A scenario is data that names a fixture scene and two output lines. The runner s
 - Put the fixture scene and script beside the scenario. Start from `enet_smoke.gd` and `enet_smoke.tscn`.
 - Assert that the peers reach the same state. Wait on the state, not on a tick or millisecond count; the runner's time limit only stops a hung test.
 
-A check that needs more peers, such as a late joiner, sets `ROLES`, `START_MARKERS`, `PASS_PREFIX` and `RESULTS` instead. See `top_down_blink_scenario.py`.
+A check that needs more peers, such as a late joiner, sets `ROLES`, `START_MARKERS`, `REPORT_PREFIX` and `RESULTS` instead. See `top_down_blink_scenario.py`.
 
 Run one scenario: `mise exec -- python3 scripts/test-enet-loopback.py <path>`.
 

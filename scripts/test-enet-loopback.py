@@ -27,7 +27,7 @@ GECS_NET = {
         "GECS Net registered client_a",
         "GECS Net ready for late_client",
     ),
-    "PASS_PREFIX": "GECS Net PASS: ",
+    "REPORT_PREFIX": "GECS Net PASS: ",
     "RESULTS": {
         "host": (
             "normal sync",
@@ -42,7 +42,7 @@ GECS_NET = {
 
 def reserve_port() -> int:
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
-        sock.bind(("127.0.0.1", 0))
+        sock.bind(("127.0.0.1", 0))  # DevSkim: ignore DS162092
         return sock.getsockname()[1]
 
 
@@ -126,7 +126,7 @@ def check_peer_log(scenario: dict, role: str, log: Path) -> None:
     if any(line.startswith(("ERROR:", "SCRIPT ERROR:")) for line in lines):
         raise RuntimeError(f"{role} reported a Godot error")
     for result in (role, *scenario["RESULTS"].get(role, ())):
-        if f"{scenario['PASS_PREFIX']}{result}" not in lines:
+        if f"{scenario['REPORT_PREFIX']}{result}" not in lines:
             raise RuntimeError(f"{role} missing pass marker: {result}")
 
 
@@ -189,7 +189,7 @@ def run_multi_peer(name: str, scenario: dict) -> bool:
             return False
     for results in scenario["RESULTS"].values():
         for result in results:
-            safe_print(f"{scenario['PASS_PREFIX']}{result}")
+            safe_print(f"{scenario['REPORT_PREFIX']}{result}")
     return True
 
 
