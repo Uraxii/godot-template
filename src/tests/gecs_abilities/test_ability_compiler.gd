@@ -81,6 +81,24 @@ func test_invalid_inline_loop_and_negative_duration() -> void:
 	assert_string_contains(" ".join(result.errors), "positive bound")
 
 
+func test_pulse_roots_are_refused_on_spells_that_never_pulse() -> void:
+	var spell := _spell(&"heal")
+	spell.on_pulse = SpellNode.new()
+	spell.activation = SpellActivation.new()
+	spell.activation.pulse_ticks = 2
+	for kind in [SpellActivation.Kind.INSTANT, SpellActivation.Kind.CAST_TIME]:
+		spell.activation.kind = kind
+		var refused := AbilityCompiler.compile(spell, _settings(), {})
+		assert_eq(
+			refused.errors,
+			PackedStringArray(["instant and cast-time spells finish before a pulse root can run"])
+		)
+		assert_null(refused.program)
+	for kind in [SpellActivation.Kind.CHANNEL, SpellActivation.Kind.TOGGLE]:
+		spell.activation.kind = kind
+		assert_not_null(AbilityCompiler.compile(spell, _settings(), {}).program)
+
+
 func test_linked_recursion_needs_caps_and_compiles_only_for_next_tick() -> void:
 	var trigger := AbilityGraphNode.new()
 	trigger.kind = AbilityGraphNode.Kind.CAST_SPELL

@@ -161,6 +161,11 @@ static func _validate_definition(definition: SpellDef, result: Result) -> void:
 		or (definition.on_pulse != null and activation.pulse_ticks == 0)
 	):
 		result.errors.append("invalid activation kind or duration")
+	if (
+		definition.on_pulse != null
+		and activation.kind in [SpellActivation.Kind.INSTANT, SpellActivation.Kind.CAST_TIME]
+	):
+		result.errors.append("instant and cast-time spells finish before a pulse root can run")
 
 
 static func _collect(
