@@ -232,6 +232,38 @@ func test_custom_predicate_narrows_team_scope_for_late_join_and_live_updates() -
 	assert_eq(_bytes(VIEWER), baseline)
 
 
+func test_spawn_updates_and_despawn_do_not_touch_a_client_only_entity() -> void:
+	var viewer := _new_client(VIEWER)
+	var local := Entity.new()
+	var local_counter := Counter.new()
+	local_counter.count = 63
+	local.add_component(local_counter)
+	var server_id := _entity.id
+	local.id = server_id
+	viewer.world.add_entity(local)
+	_counter.count = 17
+	assert_true(_server.add_peer(VIEWER, _meta(VIEWER)))
+	_server.tick()
+	viewer.tick()
+	var replica := viewer.get_replicated_entity(server_id)
+	assert_not_null(replica)
+	assert_ne(replica.id, local.id)
+	assert_same(viewer.world.get_entity_by_id(local.id), local)
+	assert_eq((replica.get_component(Counter) as Counter).count, 17)
+	_counter.count = 23
+	_server.tick()
+	viewer.tick()
+	assert_eq((replica.get_component(Counter) as Counter).count, 23)
+	assert_eq(local_counter.count, 63)
+	_server.world.remove_entity(_entity)
+	_server.tick()
+	viewer.tick()
+	assert_null(viewer.get_replicated_entity(server_id))
+	assert_null(viewer.world.get_entity_by_id(replica.id))
+	assert_same(viewer.world.get_entity_by_id(local.id), local)
+	assert_eq(local_counter.count, 63)
+
+
 func test_reconcile_removes_an_orphan_but_preserves_local_entities() -> void:
 	var viewer := _new_client(VIEWER)
 	assert_true(_server.add_peer(VIEWER, _meta(VIEWER)))

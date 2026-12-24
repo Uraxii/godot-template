@@ -19,7 +19,9 @@ var router: GecsNetMessageRouter
 var last_seq: Dictionary[int, Dictionary] = {}
 
 var _replicas: Dictionary[int, Replica] = {}
+var _replicated_entities: Dictionary[int, Entity] = {}
 var _reconcile_ids: Dictionary[int, bool] = {}
+var _next_replica_id: int = -1
 
 
 func setup(
@@ -42,6 +44,13 @@ func send_intent(entity_id: int, seat_id: int, intent_id: int, payload: Variant 
 		return
 	var message := GecsNetWireCodec.encode_event(MSG.INTENT, entity_id, seat_id, intent_id, payload)
 	router.queue.enqueue_outbound(SERVER_ID, RELIABLE, message)
+
+
+func get_replicated_entity(server_entity_id: int) -> Entity:
+	var entity: Entity = _replicated_entities.get(server_entity_id)
+	if not is_instance_valid(entity) or world.get_entity_by_id(entity.id) != entity:
+		return null
+	return entity
 
 
 func _dispatch(peer_id: int, pipe: int, message: PackedByteArray) -> void:
@@ -71,19 +80,31 @@ func _ensure_entity(entity_id: int) -> Entity:
 		return null
 	if not _replicas.has(entity_id):
 		_replicas[entity_id] = Replica.new()
-	var entity := world.get_entity_by_id(entity_id)
+	var entity := get_replicated_entity(entity_id)
 	if not entity:
 		entity = Entity.new()
-		entity.id = entity_id
+		entity.id = _allocate_replica_id(entity_id)
+		_replicated_entities[entity_id] = entity
 		world.add_entity(entity)
 	return entity
+
+
+func _allocate_replica_id(server_entity_id: int) -> int:
+	if not world.has_entity_with_id(server_entity_id):
+		return server_entity_id
+	while world.has_entity_with_id(_next_replica_id):
+		_next_replica_id -= 1
+	var replica_id := _next_replica_id
+	_next_replica_id -= 1
+	return replica_id
 
 
 func _despawn(entity_id: int) -> void:
 	if not _replicas.erase(entity_id):
 		return
 	last_seq.erase(entity_id)
-	var entity := world.get_entity_by_id(entity_id)
+	var entity := get_replicated_entity(entity_id)
+	_replicated_entities.erase(entity_id)
 	if entity:
 		world.remove_entity(entity)
 
@@ -138,7 +159,7 @@ func _apply_property(
 	var comp_id: int = fields[&"comp_id"]
 	if not replica or not replica.visible or not replica.comp_ids.has(comp_id):
 		return
-	var entity := world.get_entity_by_id(entity_id)
+	var entity := get_replicated_entity(entity_id)
 	if not entity:
 		return
 	var component := entity.get_component(registry.get_component_script(comp_id))
