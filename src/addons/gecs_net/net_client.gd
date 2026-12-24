@@ -28,6 +28,7 @@ func setup(
 	replica_world: World, replication_registry: GecsNetRegistry, messages: GecsNetMessageRouter
 ) -> void:
 	world = replica_world
+	world.set_entity_range(GecsNetTypes.CLIENT_LOCAL_ID_MIN - 1, GecsNetTypes.CLIENT_LOCAL_ID_MAX)
 	registry = replication_registry
 	router = messages
 
@@ -60,7 +61,13 @@ func _dispatch(peer_id: int, pipe: int, message: PackedByteArray) -> void:
 	if fields.is_empty():
 		return
 	var entity_id: int = fields[&"entity_id"]
-	match fields[&"msg_type"]:
+	var msg_type: int = fields[&"msg_type"]
+	if (
+		not GecsNetTypes.is_server_id(entity_id)
+		and not (msg_type == MSG.RECONCILE and entity_id == 0)
+	):
+		return
+	match msg_type:
 		MSG.SPAWN:
 			_ensure_entity(entity_id)
 		MSG.DESPAWN:
@@ -76,8 +83,6 @@ func _dispatch(peer_id: int, pipe: int, message: PackedByteArray) -> void:
 
 
 func _ensure_entity(entity_id: int) -> Entity:
-	if entity_id == 0:
-		return null
 	if not _replicas.has(entity_id):
 		_replicas[entity_id] = Replica.new()
 	var entity := get_replicated_entity(entity_id)
@@ -111,6 +116,10 @@ func _despawn(entity_id: int) -> void:
 
 func _apply_full_state(entity_id: int, fields: Dictionary[StringName, Variant]) -> void:
 	var reconcile: bool = fields[&"msg_type"] == MSG.RECONCILE
+	if entity_id == 0:
+		if fields.has(&"comp_ids") and fields[&"comp_ids"].is_empty():
+			_finish_reconcile()
+		return
 	if fields.has(&"hidden"):
 		var replica: Replica = _replicas.get(entity_id)
 		if replica:
@@ -118,10 +127,6 @@ func _apply_full_state(entity_id: int, fields: Dictionary[StringName, Variant]) 
 		return
 	if fields.has(&"comp_ids"):
 		var comp_ids: Array[int] = fields[&"comp_ids"]
-		if entity_id == 0:
-			if reconcile and comp_ids.is_empty():
-				_finish_reconcile()
-			return
 		_apply_manifest(entity_id, comp_ids, true)
 		if reconcile:
 			_reconcile_ids[entity_id] = true

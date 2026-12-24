@@ -281,6 +281,86 @@ func test_reconcile_removes_an_orphan_but_preserves_local_entities() -> void:
 	assert_same(viewer.world.get_entity_by_id(local.id), local)
 
 
+func test_server_messages_cannot_change_entities_in_the_client_local_range() -> void:
+	var viewer := _new_client(VIEWER)
+	var local := Entity.new()
+	var local_counter := Counter.new()
+	local_counter.count = 63
+	local.add_component(local_counter)
+	viewer.world.add_entity(local)
+	var local_id := local.id
+	assert_eq(local_id, GecsNetTypes.CLIENT_LOCAL_ID_MIN)
+	assert_eq(_entity.id, GecsNetTypes.SERVER_ID_MIN)
+	var messages: Array[PackedByteArray] = [
+		GecsNetWireCodec.encode_entity(MSG.SPAWN, local_id),
+		GecsNetWireCodec.encode_manifest(MSG.SNAPSHOT, local_id, [COMP_ID]),
+		GecsNetWireCodec.encode_property(MSG.SNAPSHOT, local_id, COMP_ID, PROP_ID, 1, 10),
+		GecsNetWireCodec.encode_property(MSG.COMP_UPDATE, local_id, COMP_ID, PROP_ID, 2, 11),
+		GecsNetWireCodec.encode_manifest(MSG.RECONCILE, local_id, [COMP_ID]),
+		GecsNetWireCodec.encode_property(MSG.RECONCILE, local_id, COMP_ID, PROP_ID, 3, 12),
+		GecsNetWireCodec.encode_manifest(MSG.RECONCILE, 0, []),
+		GecsNetWireCodec.encode_hide(local_id),
+		GecsNetWireCodec.encode_entity(MSG.DESPAWN, local_id),
+	]
+	for message in messages:
+		_receive(viewer.router, 1, PIPE.RELIABLE, message)
+		viewer.tick()
+		assert_same(viewer.world.get_entity_by_id(local_id), local)
+		assert_same(local.get_component(Counter), local_counter)
+		assert_eq(local_counter.count, 63)
+		assert_null(viewer.get_replicated_entity(local_id))
+		assert_eq(viewer.world.entities.size(), 1)
+
+
+func test_slot_ranges_survive_replica_removal_and_local_id_recycling() -> void:
+	var viewer := _new_client(VIEWER)
+	assert_true(_server.add_peer(VIEWER, _meta(VIEWER)))
+	var server_id := _entity.id
+	_server.tick()
+	viewer.tick()
+	assert_not_null(viewer.get_replicated_entity(server_id))
+	_server.world.remove_entity(_entity)
+	_server.tick()
+	viewer.tick()
+	assert_null(viewer.get_replicated_entity(server_id))
+	var local := Entity.new()
+	viewer.world.add_entity(local)
+	var local_id := local.id
+	assert_eq(local_id, GecsNetTypes.CLIENT_LOCAL_ID_MIN)
+	viewer.world.remove_entity(local)
+	var next_local := Entity.new()
+	viewer.world.add_entity(next_local)
+	assert_ne(next_local.id, local_id)
+	assert_true(GecsNetTypes.is_client_local_id(next_local.id))
+	var next_server := Entity.new()
+	_server.world.add_entity(next_server)
+	assert_ne(next_server.id, server_id)
+	assert_true(GecsNetTypes.is_server_id(next_server.id))
+	_server.tick()
+	viewer.tick()
+	assert_not_null(viewer.get_replicated_entity(next_server.id))
+	assert_same(viewer.world.get_entity_by_id(next_local.id), next_local)
+
+
+func test_server_does_not_replicate_preassigned_client_local_ids() -> void:
+	var viewer := _new_client(VIEWER)
+	var entity := Entity.new()
+	entity.id = GecsNetTypes.CLIENT_LOCAL_ID_MAX
+	var counter := Counter.new()
+	entity.add_component(counter)
+	_server.world.add_entity(entity)
+	assert_true(_server.add_peer(VIEWER, _meta(VIEWER)))
+	_server.tick()
+	viewer.tick()
+	assert_eq(viewer.world.entities.size(), 1)
+	var baseline := _bytes(VIEWER)
+	counter.count = 12
+	_server.world.remove_entity(entity)
+	_server.tick()
+	viewer.tick()
+	assert_eq(_bytes(VIEWER), baseline)
+
+
 func test_intents_require_a_ready_peer_matching_the_owner_seat() -> void:
 	var owner := _new_client(OWNER)
 	var viewer := _new_client(VIEWER)

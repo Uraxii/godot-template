@@ -69,6 +69,7 @@ func setup(
 	if world:
 		return
 	world = source_world
+	world.set_entity_range(GecsNetTypes.SERVER_ID_MIN - 1, GecsNetTypes.SERVER_ID_MAX)
 	registry = replication_registry
 	router = messages
 	world.entity_added.connect(_on_entity_added)
@@ -203,6 +204,8 @@ func _dispatch(peer_id: int, pipe: int, message: PackedByteArray) -> void:
 
 
 func _on_entity_added(entity: Entity) -> void:
+	if not GecsNetTypes.is_server_id(entity.id):
+		return
 	_replicas[entity.id] = Replica.new(entity)
 	entity.component_property_changed.connect(_on_property_changed)
 	entity.component_added.connect(_on_component_added)

@@ -91,7 +91,10 @@ var systems: Array[System]:
 var entity_id_registry: Dictionary = {}  # int (id) -> Entity
 ## Generation counter per slot index for the handle allocator.
 ## handle = index | (generation << 32).
-var _slot_generations: PackedInt64Array = PackedInt64Array()
+var _slot_generations: Dictionary[int, int] = {}
+var _first_slot: int = 0
+var _next_slot: int = 0
+var _slot_limit: int = 0xFFFFFFFF
 ## Recycled slot indices available for reuse (LIFO).
 var _free_slots: Array[int] = []
 ## Alias registry: StringName → Entity. Aliases are optional semantic NAMES
@@ -466,6 +469,8 @@ func add_entity(entity: Entity, components = null, add_to_tree = true) -> void:
 	# network replication); otherwise allocate a generational handle.
 	if entity.id == 0:
 		entity.id = _alloc_entity_id()
+		if entity.id == 0:
+			return
 	elif entity_id_registry.has(entity.id):
 		var existing_entity = entity_id_registry[entity.id]
 		if existing_entity != entity:
@@ -915,8 +920,9 @@ func purge(should_free = true, keep := []) -> void:
 	_relation_type_archetype_index.clear()
 	if keep.is_empty():
 		# Reset the handle allocator — no live handles remain to alias against
-		_slot_generations = PackedInt64Array()
+		_slot_generations.clear()
 		_free_slots.clear()
+		_next_slot = _first_slot
 	_worldLogger.debug("Cleared relationship indexes after purge")
 
 	# ARCHETYPE: Clear archetype system
@@ -2347,13 +2353,20 @@ func _invalidate_cache(reason: String) -> void:
 ## reserved as the "unassigned" sentinel (slot 0 at generation 0 would otherwise
 ## produce id == 0, breaking the `entity.id == 0` allocation check).
 func _alloc_entity_id() -> int:
-	var index: int
-	if _free_slots.is_empty():
-		index = _slot_generations.size()
-		_slot_generations.append(0)
-	else:
-		index = _free_slots.pop_back()
-	return (index + 1) | (_slot_generations[index] << 32)
+	while not _free_slots.is_empty() or _next_slot < _slot_limit:
+		var index: int
+		if _free_slots.is_empty():
+			index = _next_slot
+			_next_slot += 1
+		else:
+			index = _free_slots.pop_back()
+		var generation: int = _slot_generations.get(index, 0)
+		var id := (index + 1) | (generation << 32)
+		if not entity_id_registry.has(id):
+			_slot_generations[index] = generation
+			return id
+	push_error("Entity ID range exhausted")
+	return 0
 
 
 ## Release a locally-allocated handle: bump the slot generation and recycle the
@@ -2361,21 +2374,24 @@ func _alloc_entity_id() -> int:
 func _free_entity_id(id: int) -> void:
 	var index := (id & 0xFFFFFFFF) - 1
 	if (
-		index >= 0
-		and index < _slot_generations.size()
+		_slot_generations.has(index)
 		and ((index + 1) | (_slot_generations[index] << 32)) == id
 	):
 		_slot_generations[index] += 1
-		_free_slots.append(index)
+		if index >= _first_slot and index < _slot_limit:
+			_free_slots.append(index)
 
 
-## Reserve slot indices below [param base_index] so locally-allocated handles
-## never collide with an authority's (FLECS-style entity ranges). Call on
-## network clients before spawning local-only entities; replicated entities
-## keep the server-assigned id verbatim.
-func set_entity_range(base_index: int) -> void:
-	if _slot_generations.size() < base_index:
-		_slot_generations.resize(base_index)  # zero-filled; never enters _free_slots
+## Limit locally allocated handles to slot indices in [param base_index]
+## (inclusive) through [param slot_limit] (exclusive). Preassigned IDs are
+## unaffected. Call before spawning entities that need the new range.
+func set_entity_range(base_index: int, slot_limit: int = 0xFFFFFFFF) -> void:
+	_first_slot = base_index
+	_slot_limit = slot_limit
+	_next_slot = maxi(_next_slot, _first_slot)
+	_free_slots = _free_slots.filter(
+		func(index: int) -> bool: return index >= base_index and index < slot_limit
+	)
 
 
 ## CHANGE DETECTION: start tracking write versions for a component key.

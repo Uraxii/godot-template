@@ -16,6 +16,22 @@ enum MsgType {
 	CHUNK = 8,
 }
 
+const SERVER_ID_MIN := 1
+const SERVER_ID_MAX := 0x3FFFFFFF
+const CLIENT_LOCAL_ID_MIN := 0x40000000
+const CLIENT_LOCAL_ID_MAX := 0x7FFFFFFF
+const _ENTITY_SLOT_MASK := 0xFFFFFFFF
+
+
+static func is_client_local_id(entity_id: int) -> bool:
+	var slot := entity_id & _ENTITY_SLOT_MASK
+	return entity_id > 0 and slot >= CLIENT_LOCAL_ID_MIN and slot <= CLIENT_LOCAL_ID_MAX
+
+
+static func is_server_id(entity_id: int) -> bool:
+	var slot := entity_id & _ENTITY_SLOT_MASK
+	return entity_id > 0 and slot >= SERVER_ID_MIN and slot <= SERVER_ID_MAX
+
 
 static func pipe_for_priority(priority: int) -> int:
 	if priority == Priority.REALTIME or priority == Priority.HIGH:
