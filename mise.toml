@@ -1,0 +1,17 @@
+[tools]
+godot = "4.8-stable"
+uv = "0.13.8"
+"pypi:gdtoolkit" = "4.8.0"
+
+[tasks.lint]
+run = "bash scripts/lint-gdscript.sh"
+
+[tasks.test]
+run = "bash scripts/run-tests.sh"
+
+[tasks.check]
+depends = ["lint", "test", "test-multiplayer"]
+
+[tasks.test-multiplayer]
+depends = ["test"]
+run = "python3 scripts/test-enet-loopback.py"

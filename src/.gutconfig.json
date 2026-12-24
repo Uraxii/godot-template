@@ -1,0 +1,5 @@
+{
+  "dirs": ["res://tests"],
+  "include_subdirs": true,
+  "disable_colors": true
+}
