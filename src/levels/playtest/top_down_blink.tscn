@@ -1,0 +1,9 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://levels/playtest/top_down_blink.gd" id="1"]
+[ext_resource type="PackedScene" path="res://examples/top_down/top_down.tscn" id="2"]
+
+[node name="TopDownBlink" type="Node"]
+script = ExtResource("1")
+
+[node name="TopDown" parent="." instance=ExtResource("2")]

@@ -19,16 +19,24 @@ REPO = Path(__file__).resolve().parent.parent
 SCENARIOS = REPO / "src" / "headless_checks" / "multiplayer"
 TIMEOUT_SECONDS = 15
 
-GECS_NET_SCENE = "res://headless_checks/multiplayer/gecs_net/gecs_net_enet_check.tscn"
-GECS_NET_ROLES = ("host", "client_a", "client_b", "late_client")
-GECS_NET_RESULTS = {
-    "host": (
-        "normal sync",
-        "isolation (0 bytes to client_b)",
-        "re-appear full refresh",
-        "periodic reconciliation",
+GECS_NET = {
+    "SCENE": "res://headless_checks/multiplayer/gecs_net/gecs_net_enet_check.tscn",
+    "ROLES": ("host", "client_a", "client_b", "late_client"),
+    "START_MARKERS": (
+        "GECS Net host ready",
+        "GECS Net registered client_a",
+        "GECS Net ready for late_client",
     ),
-    "late_client": ("late join (no hidden state or replayed cues)",),
+    "PASS_PREFIX": "GECS Net PASS: ",
+    "RESULTS": {
+        "host": (
+            "normal sync",
+            "isolation (0 bytes to client_b)",
+            "re-appear full refresh",
+            "periodic reconciliation",
+        ),
+        "late_client": ("late join (no hidden state or replayed cues)",),
+    },
 }
 
 
@@ -85,10 +93,7 @@ def run_loopback(scenario: dict, host_log: Path, client_log: Path) -> None:
         raise RuntimeError("The client did not pass cleanly")
 
 
-def start_gecs_net_peer(
-    role: str, port: int, checkpoints: Path, log: Path, cleanup: ExitStack
-) -> subprocess.Popen:
-    args = [*command(GECS_NET_SCENE, role, port), str(checkpoints)]
+def start_peer(args: list[str], log: Path, cleanup: ExitStack) -> subprocess.Popen:
     with log.open("w") as output:
         process = subprocess.Popen(  # nosec B603
             args, cwd=REPO, stdout=output, stderr=subprocess.STDOUT
@@ -113,37 +118,36 @@ def wait_for_marker(
         if any(process.poll() is not None for process in processes):
             break
         time.sleep(0.05)
-    raise RuntimeError(f"GECS Net did not reach: {marker}")
+    raise RuntimeError(f"A peer did not reach: {marker}")
 
 
-def check_gecs_net_log(role: str, log: Path) -> None:
+def check_peer_log(scenario: dict, role: str, log: Path) -> None:
     lines = read_log(log).splitlines()
     if any(line.startswith(("ERROR:", "SCRIPT ERROR:")) for line in lines):
-        raise RuntimeError(f"GECS Net {role} reported a Godot error")
-    for result in (role, *GECS_NET_RESULTS.get(role, ())):
-        if f"GECS Net PASS: {result}" not in lines:
-            raise RuntimeError(f"GECS Net {role} missing pass marker: {result}")
+        raise RuntimeError(f"{role} reported a Godot error")
+    for result in (role, *scenario["RESULTS"].get(role, ())):
+        if f"{scenario['PASS_PREFIX']}{result}" not in lines:
+            raise RuntimeError(f"{role} missing pass marker: {result}")
 
 
-def run_gecs_net(logs: dict[str, Path], checkpoints: Path) -> None:
+def run_peers(scenario: dict, logs: dict[str, Path], checkpoints: Path) -> None:
+    """Starts each role after the host prints the marker for it, then checks all."""
     port = reserve_port()
     deadline = time.monotonic() + TIMEOUT_SECONDS
-    startup_markers = (
-        "GECS Net host ready",
-        "GECS Net registered client_a",
-        "GECS Net ready for late_client",
-    )
+    host = scenario["ROLES"][0]
     with ExitStack() as cleanup:
         processes: list[subprocess.Popen] = []
-        for index, role in enumerate(GECS_NET_ROLES):
+        for index, role in enumerate(scenario["ROLES"]):
             if index:
-                wait_for_marker(startup_markers[index - 1], logs["host"], processes, deadline)
-            processes.append(start_gecs_net_peer(role, port, checkpoints, logs[role], cleanup))
-        for role, process in zip(GECS_NET_ROLES, processes):
+                marker = scenario["START_MARKERS"][index - 1]
+                wait_for_marker(marker, logs[host], processes, deadline)
+            args = [*command(scenario["SCENE"], role, port), str(checkpoints)]
+            processes.append(start_peer(args, logs[role], cleanup))
+        for role, process in zip(scenario["ROLES"], processes):
             status = process.wait(timeout=max(0, deadline - time.monotonic()))
             if status:
-                raise RuntimeError(f"GECS Net {role} exited with status {status}")
-            check_gecs_net_log(role, logs[role])
+                raise RuntimeError(f"{role} exited with status {status}")
+            check_peer_log(scenario, role, logs[role])
 
 
 def print_log_tails(logs: Iterable[Path]) -> None:
@@ -154,12 +158,15 @@ def print_log_tails(logs: Iterable[Path]) -> None:
 
 
 def run_scenario(path: Path) -> bool:
+    scenario = runpy.run_path(str(path))
+    if "ROLES" in scenario:
+        return run_multi_peer(path.name, scenario)
     with tempfile.TemporaryDirectory(prefix="godot-enet-") as directory:
         root = Path(directory)
         host_log = root / "host.log"
         client_log = root / "client.log"
         try:
-            run_loopback(runpy.run_path(str(path)), host_log, client_log)
+            run_loopback(scenario, host_log, client_log)
         except (OSError, RuntimeError, subprocess.SubprocessError) as error:
             safe_print(f"FAIL: {path.name}: {error}")
             print_log_tails((host_log, client_log))
@@ -168,21 +175,21 @@ def run_scenario(path: Path) -> bool:
     return True
 
 
-def run_gecs_net_scenario() -> bool:
+def run_multi_peer(name: str, scenario: dict) -> bool:
     with tempfile.TemporaryDirectory(prefix="godot-enet-") as directory:
         root = Path(directory)
-        logs = {role: root / f"gecs_net_{role}.log" for role in GECS_NET_ROLES}
+        logs = {role: root / f"{role}.log" for role in scenario["ROLES"]}
         checkpoints = root / "checkpoints"
         try:
             checkpoints.mkdir()
-            run_gecs_net(logs, checkpoints)
+            run_peers(scenario, logs, checkpoints)
         except (OSError, RuntimeError, subprocess.SubprocessError) as error:
-            safe_print(f"FAIL: GECS Net: {error}")
+            safe_print(f"FAIL: {name}: {error}")
             print_log_tails(logs.values())
             return False
-    for results in GECS_NET_RESULTS.values():
+    for results in scenario["RESULTS"].values():
         for result in results:
-            safe_print(f"GECS Net PASS: {result}")
+            safe_print(f"{scenario['PASS_PREFIX']}{result}")
     return True
 
 
@@ -194,7 +201,7 @@ def main() -> int:
         return 1
     results = [run_scenario(path) for path in paths]
     if not explicit_paths:
-        results.append(run_gecs_net_scenario())
+        results.append(run_multi_peer("GECS Net", GECS_NET))
     return 0 if all(results) else 1
 
 

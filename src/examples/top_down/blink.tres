@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="SpellDef" load_steps=8 format=3]
+
+[ext_resource type="Script" path="res://addons/gecs_abilities/content/spell_def.gd" id="1"]
+[ext_resource type="Script" path="res://addons/gecs_abilities/content/spell_target_provider.gd" id="2"]
+[ext_resource type="Script" path="res://examples/top_down/blink_landing_check.gd" id="3"]
+[ext_resource type="Script" path="res://examples/top_down/blink_effect.gd" id="4"]
+[ext_resource type="Script" path="res://addons/gecs_abilities/content/spell_target_check.gd" id="5"]
+
+[sub_resource type="Resource" id="point"]
+script = ExtResource("2")
+kind = 2
+
+[sub_resource type="Resource" id="landing"]
+script = ExtResource("3")
+
+[sub_resource type="Resource" id="teleport"]
+script = ExtResource("4")
+
+[resource]
+script = ExtResource("1")
+id = &"blink"
+target_provider = SubResource("point")
+target_checks = Array[ExtResource("5")]([SubResource("landing")])
+max_stock = 3
+recharge_ticks = 600
+on_cast = SubResource("teleport")
