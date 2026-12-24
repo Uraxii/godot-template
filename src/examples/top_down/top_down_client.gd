@@ -3,6 +3,8 @@ class_name TopDownClient
 extends TopDownPeer
 
 var client := GecsNetClient.new()
+## The host left or never answered. The client does not rejoin.
+var disconnected := false
 
 
 func _ready() -> void:
@@ -10,6 +12,8 @@ func _ready() -> void:
 	add_child(client)
 	client.setup(world, registry, router)
 	client.cue_received.connect(_on_cue)
+	multiplayer.server_disconnected.connect(_on_disconnected)
+	multiplayer.connection_failed.connect(_on_disconnected)
 
 
 func join(address: String, port: int) -> Error:
@@ -38,6 +42,8 @@ func send_blink(point: Vector2) -> bool:
 
 
 func step(_delta: float) -> void:
+	if disconnected:
+		return
 	client.tick()
 	arena.local_peer = _own_peer()
 
@@ -56,6 +62,13 @@ func _send(intent: StringName, payload: Vector2) -> bool:
 		return false
 	client.send_intent(player.id, SEAT, registry.get_intent_id(intent), payload)
 	return true
+
+
+## The replicas are out of date without a host, so none stays on screen.
+func _on_disconnected() -> void:
+	disconnected = true
+	for entity: Entity in world.entities.duplicate():
+		world.remove_entity(entity)
 
 
 func _on_cue(_entity_id: int, cue_id: int, payload: Variant) -> void:

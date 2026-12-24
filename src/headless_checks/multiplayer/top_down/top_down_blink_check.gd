@@ -77,7 +77,7 @@ func _run_host() -> void:
 
 func _run_client() -> void:
 	if _reached("host_closed"):
-		_close()
+		_close_after_disconnect()
 		return
 	var entity := _peer.local_player()
 	if not entity:
@@ -112,7 +112,7 @@ func _run_client() -> void:
 
 func _run_late_client() -> void:
 	if _reached("host_closed"):
-		_close()
+		_close_after_disconnect()
 		return
 	var own := _peer.local_player()
 	var other := _first_client_player()
@@ -175,9 +175,14 @@ func _pass(result: String) -> void:
 	print("Top Down PASS: ", result)
 
 
-func _close() -> void:
+func _close_after_disconnect() -> void:
 	if _step != Step.FINISH:
 		_fail("The host closed before the check finished")
+		return
+	if not (_peer as TopDownClient).disconnected:
+		return
+	if not _peer.world.entities.is_empty():
+		_fail("The client kept players after the host left")
 		return
 	multiplayer.multiplayer_peer.close()
 	_finish()

@@ -74,6 +74,15 @@ func test_a_leaving_peer_takes_its_player() -> void:
 	_host.step(DELTA)
 
 
+func test_a_client_drops_its_snapshot_when_the_host_leaves() -> void:
+	var client := TopDownClient.new()
+	add_child_autofree(client)
+	client.world.add_entity(Entity.new())
+	client.multiplayer.server_disconnected.emit()
+	assert_true(client.disconnected)
+	assert_true(client.world.entities.is_empty())
+
+
 func _blink(point: Vector2) -> void:
 	_host.send_blink(point)
 	_host.step(DELTA)

@@ -47,6 +47,10 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _update_label() -> void:
+	var client := _peer as TopDownClient
+	if client and client.disconnected:
+		_label.text = "Disconnected from the host. Restart to join again."
+		return
 	var player := _peer.local_player()
 	var state := player.get_component(C_BlinkState) as C_BlinkState if player else null
 	if not state:
