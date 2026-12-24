@@ -62,6 +62,11 @@ func health(_id: int) -> float:
 	return 0.0
 
 
+## A game-wide condition on a resolved target, on top of the liveness and spell checks.
+func target_valid(_request: SpellTypes.CastRequest) -> bool:
+	return true
+
+
 func available_pool(_payer: int, _key: StringName) -> float:
 	return 0.0
 

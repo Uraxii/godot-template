@@ -117,6 +117,11 @@ static func _copy_definition(definition: SpellDef, program: AbilityProgram) -> v
 			definition.target_provider.duplicate_deep(Resource.DEEP_DUPLICATE_ALL)
 			as SpellTargetProvider
 		)
+	for check in definition.target_checks:
+		program.target_checks.append(
+			check.duplicate_deep(Resource.DEEP_DUPLICATE_ALL) as SpellTargetCheck
+		)
+	program.target_checks.make_read_only()
 	for cost in definition.costs:
 		program.costs.append(cost.duplicate_deep(Resource.DEEP_DUPLICATE_ALL) as SpellCost)
 	program.costs.make_read_only()
@@ -128,6 +133,9 @@ static func _validate_definition(definition: SpellDef, result: Result) -> void:
 	for cost in definition.costs:
 		if cost == null:
 			result.errors.append("null cost")
+	for check in definition.target_checks:
+		if check == null:
+			result.errors.append("null target check")
 	if (
 		definition.max_stock < 0
 		or definition.recharge_ticks < 0

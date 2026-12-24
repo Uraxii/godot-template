@@ -224,17 +224,9 @@ func _gate(request: SpellTypes.CastRequest) -> void:
 	if unready != REFUSAL.NONE:
 		_outcome(request, unready)
 		return
-	var provider := slot.program.target_provider
-	var resolved := provider.resolve(request) if provider != null else SpellTypes.Target.new()
-	if (
-		not _ports.live(request.actor_id)
-		or resolved == null
-		or not resolved.is_valid()
-		or not _target_live(resolved)
-	):
+	if not _resolve_target(slot.program, request):
 		_outcome(request, REFUSAL.INVALID_TARGET)
 		return
-	request.target = _copy_target(resolved)
 	if not _pay(slot, request, true):
 		return
 	if slot.program.max_stock > 0:
@@ -313,21 +305,38 @@ func _advance(slot: Slot) -> void:
 		return
 	if slot.phase in [PHASE.WINDUP, PHASE.ACTIVE] and not _ports.live(slot.request.actor_id):
 		_finish(slot, true)
+	elif not _target_valid(slot.program, slot.request):
+		_outcome(slot.request, REFUSAL.INVALID_TARGET)
+		_finish(slot, true)
 	elif slot.phase == PHASE.WINDUP:
 		_enter(slot)
 	elif slot.phase == PHASE.ACTIVE:
-		if not _target_live(slot.request.target):
-			_outcome(slot.request, REFUSAL.INVALID_TARGET)
-			_finish(slot, true)
-		elif _pay(slot, slot.request, false):
+		if _pay(slot, slot.request, false):
 			_run(slot, &"pulse")
 			slot.due = _deadline(slot.program.activation.pulse_ticks)
 		else:
 			_finish(slot, true)
 
 
-func _target_live(target: SpellTypes.Target) -> bool:
-	return target.kind != SpellTypes.TargetKind.ENTITY or _ports.live(target.entity_id)
+func _resolve_target(program: AbilityProgram, request: SpellTypes.CastRequest) -> bool:
+	var provider := program.target_provider
+	var resolved := provider.resolve(request) if provider != null else SpellTypes.Target.new()
+	if not _ports.live(request.actor_id) or resolved == null or not resolved.is_valid():
+		return false
+	request.target = _copy_target(resolved)
+	return _target_valid(program, request)
+
+
+func _target_valid(program: AbilityProgram, request: SpellTypes.CastRequest) -> bool:
+	var target := request.target
+	if target.kind == SpellTypes.TargetKind.ENTITY and not _ports.live(target.entity_id):
+		return false
+	if not _ports.target_valid(_copy_request(request)):
+		return false
+	for check in program.target_checks:
+		if not check.passes(_copy_request(request), _ports):
+			return false
+	return true
 
 
 func _finish(slot: Slot, cancelled: bool) -> void:

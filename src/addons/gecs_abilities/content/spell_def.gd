@@ -5,6 +5,7 @@ extends Resource
 @export var tags: Array[StringName]
 @export var activation: SpellActivation
 @export var target_provider: SpellTargetProvider
+@export var target_checks: Array[SpellTargetCheck]
 @export var costs: Array[SpellCost]
 @export var max_stock: int
 @export var recharge_ticks: int

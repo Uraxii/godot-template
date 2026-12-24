@@ -7,6 +7,7 @@ var id: StringName
 var tags: Array[StringName]
 var activation: SpellActivation
 var target_provider: SpellTargetProvider
+var target_checks: Array[SpellTargetCheck]
 var costs: Array[SpellCost]
 var max_stock: int
 var recharge_ticks: int

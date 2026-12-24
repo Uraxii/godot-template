@@ -11,6 +11,13 @@ without a target provider has no target. A provider can instead select self,
 validate a point, direction or entity, or subclass the provider to resolve a
 custom target. The runner treats a null resolution as a refusal.
 
+A resolved target must pass every check when the cast is accepted, when its
+windup ends and before each pulse. An entity target must be live. A spell adds
+conditions with `SpellTargetCheck` resources in `SpellDef.target_checks`, and a
+host adds game-wide ones with `SpellPorts.target_valid`. A check that fails after
+acceptance reports an invalid target and cancels the cast. Paid costs and spent
+stock are not refunded.
+
 ## Drive casts
 
 1. Install on a ready GECS world. If bound before `World.ready`, call

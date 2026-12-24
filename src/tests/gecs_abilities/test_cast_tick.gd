@@ -15,12 +15,16 @@ class Host:
 	var commits := 0
 	var health_now := 5.0
 	var living := {1: true, 2: true}
+	var hidden := {}
 
 	func tick() -> int:
 		return now
 
 	func live(id: int) -> bool:
 		return living.has(id)
+
+	func target_valid(request: SpellTypes.CastRequest) -> bool:
+		return not hidden.has(request.target.entity_id)
 
 	func available_pool(_payer: int, key: StringName) -> float:
 		return pools.get(key, 0.0)
@@ -76,6 +80,13 @@ class Effect:
 		exec.command(command)
 		if aura_ticks >= 0:
 			exec.add_aura(key, aura_ticks)
+
+
+class HealthAbove:
+	extends SpellTargetCheck
+
+	func passes(_request: SpellTypes.CastRequest, ports: SpellPorts) -> bool:
+		return (ports as Host).health_now > 0.0
 
 
 func test_two_charge_heal_recharges_at_the_fixed_deadline() -> void:
@@ -228,6 +239,53 @@ func test_channel_cancels_without_paying_if_its_entity_target_dies() -> void:
 		assert_eq(outcomes[0].authority_tick, 5)
 	_tick(binding, host, 6)
 	assert_true(binding.casts.outcomes().is_empty(), "the cancellation is not reissued")
+
+
+func test_windup_does_not_hit_a_target_that_fails_a_check_before_completion() -> void:
+	for failure in ["dead", "hidden by the host", "refused by the spell"]:
+		var host := Host.new()
+		var binding := _install(host)
+		var spell := _spell(&"smite", SpellActivation.Kind.CAST_TIME)
+		spell.activation.windup_ticks = 2
+		spell.target_provider = SpellTargetProvider.new()
+		spell.target_provider.kind = SpellTypes.TargetKind.ENTITY
+		spell.target_checks = [HealthAbove.new()]
+		spell.on_cast = _effect(&"hit")
+		spell.on_cancel = _effect(&"cancel")
+		_grant(binding, spell)
+		_submit(binding, &"smite", 1, 1, SpellTypes.TargetKind.ENTITY)
+		_tick(binding, host, 1)
+		assert_eq(binding.casts.outcomes()[0].verdict, SpellTypes.Verdict.ACCEPTED, failure)
+		_tick(binding, host, 2)
+		match failure:
+			"dead":
+				host.living.erase(2)
+			"hidden by the host":
+				host.hidden[2] = true
+			"refused by the spell":
+				host.health_now = 0.0
+		_tick(binding, host, 3)
+		assert_eq(_keys(host), [&"cancel"], failure)
+		assert_eq(binding.casts.outcomes()[0].refusal, REFUSAL.INVALID_TARGET, failure)
+		assert_null(binding.casts.phase(1, &"smite"), failure)
+
+
+func test_extra_target_checks_refuse_a_cast_before_it_spends() -> void:
+	var host := Host.new()
+	var binding := _install(host)
+	var spell := _spell(&"smite")
+	spell.target_provider = SpellTargetProvider.new()
+	spell.target_provider.kind = SpellTypes.TargetKind.ENTITY
+	spell.target_checks = [HealthAbove.new()]
+	spell.costs = [_cost(&"first")]
+	spell.on_cast = _effect(&"hit")
+	_grant(binding, spell)
+	host.health_now = 0.0
+	_submit(binding, &"smite", 1, 1, SpellTypes.TargetKind.ENTITY)
+	_tick(binding, host, 1)
+	assert_eq(binding.casts.outcomes()[0].refusal, REFUSAL.INVALID_TARGET)
+	assert_eq(host.commits, 0)
+	assert_eq(host.log.size(), 0)
 
 
 func test_due_windup_and_pulse_do_not_run_after_same_tick_caster_death() -> void:
